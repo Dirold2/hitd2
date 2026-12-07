@@ -31,6 +31,14 @@ export class Retry {
     this.sessionCookie = cookie;
   }
 
+  /**
+   * @ru Закрывает внутренний HTTP-клиент Retry.
+   * @en Closes the HTTP client owned by Retry.
+   */
+  async close(): Promise<void> {
+    await this.http.close();
+  }
+
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }

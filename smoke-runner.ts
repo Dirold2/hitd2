@@ -109,29 +109,33 @@ async function runOne(test: TestEntry) {
   const runtime = isBun ? chalk.yellow("Bun") : chalk.green("Node/tsx");
   const core = new HyperClient();
 
-  console.log(chalk.cyan(`\n🚀 Smoke tests (${runtime})\n`));
-  console.log(chalk.cyan(`Transport: ${await core.getTransportName()}`));
+  try {
+    console.log(chalk.cyan(`\n🚀 Smoke tests (${runtime})\n`));
+    console.log(chalk.cyan(`Transport: ${await core.getTransportName()}`));
 
-  const results = [];
+    const results = [];
 
-  for (const test of tests) {
-    results.push(await runOne(test));
+    for (const test of tests) {
+      results.push(await runOne(test));
+    }
+
+    const ok = results.filter((r) => (r as any).ok).length;
+    const fail = results.length - ok;
+
+    console.log(chalk.cyan("\n═ Summary ═══════════════════════════"));
+
+    for (const r of results) {
+      console.log(
+        `${(r as any).ok ? chalk.green("✔") : chalk.red("✖")} ${(r as any).label} ${chalk.gray(
+          `[${(r as any).ms}ms]`,
+        )}`,
+      );
+    }
+
+    console.log(`\nTotal: ${results.length} | ${chalk.green(ok)} ok | ${chalk.red(fail)} failed\n`);
+
+    process.exitCode = fail > 0 ? 1 : 0;
+  } finally {
+    await core.destroy(true);
   }
-
-  const ok = results.filter((r) => (r as any).ok).length;
-  const fail = results.length - ok;
-
-  console.log(chalk.cyan("\n═ Summary ═══════════════════════════"));
-
-  for (const r of results) {
-    console.log(
-      `${(r as any).ok ? chalk.green("✔") : chalk.red("✖")} ${(r as any).label} ${chalk.gray(
-        `[${(r as any).ms}ms]`,
-      )}`,
-    );
-  }
-
-  console.log(`\nTotal: ${results.length} | ${chalk.green(ok)} ok | ${chalk.red(fail)} failed\n`);
-
-  process.exit(fail > 0 ? 1 : 0);
 })();

@@ -1,6 +1,12 @@
 # Changelog
 
-[2.0.6] - 2026-11-21
+## [2.0.10] - 2026-12-07
+
+### Fixed
+
+- Close internally created HTTP transports through `HITApi.close()` and route Node HTTP text requests through non-persistent `node:http`/`node:https` agents so short-lived searches and smoke examples exit promptly. Injected HTTP clients/fetch remain caller-owned, and repeated close calls are safe.
+
+## [2.0.6] - 2026-11-21
 
 ### Added
 

@@ -180,6 +180,14 @@ export class HITApi {
     ]);
   }
 
+  /**
+   * @ru Закрывает внутренние HTTP-клиенты, созданные этим экземпляром API.
+   * @en Closes HTTP clients created internally by this API instance; injected clients remain caller-owned.
+   */
+  async close(): Promise<void> {
+    await Promise.all([this.retry.close(), this.http.close()]);
+  }
+
   /** First call wins; provider outages are reported, not thrown. */
   initialize(options: InitializeOptions = {}): Promise<InitializationReport> {
     if (!this.initialization) {

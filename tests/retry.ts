@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { HITApi } from "../src/api/HITApi.js";
+import { HttpClient } from "../src/core/http.js";
 import { TrackNotFoundError, AudioExtractionError } from "../src/core/errors.js";
 import { parseHtml } from "../src/core/html.js";
 import { Retry } from "../src/core/retry.js";
@@ -13,6 +14,7 @@ type TextResponse = {
 
 class FakeHyperClient {
   calls = 0;
+  destroyCalls = 0;
   urls: string[] = [];
 
   readonly rest = {
@@ -34,6 +36,10 @@ class FakeHyperClient {
   };
 
   constructor(private readonly responses: Array<TextResponse | Error>) {}
+
+  async destroy(): Promise<void> {
+    this.destroyCalls += 1;
+  }
 }
 
 function withoutRetryDelay(retry: Retry): void {
@@ -59,6 +65,42 @@ const validTrackPage = `
     <script>self.__next_f.push([1,"{\\"list\\":[{\\"id\\":42,\\"artist\\":\\"Artist\\",\\"title\\":\\"Song\\",\\"duration\\":180,\\"play\\":\\"https://pl1.hitmos.fm/Lcorrect.mp3\\"}],\\"footer\\":[]}"])</script>
   </body></html>
 `;
+
+async function testCloseLeavesInjectedClientOwnedByCaller(): Promise<void> {
+  const client = new FakeHyperClient([]);
+  const api = new HITApi({ httpClient: client as never });
+
+  await api.close();
+  await api.close();
+
+  assert.equal(client.destroyCalls, 0, "injected clients remain caller-owned");
+}
+
+async function testInjectedFetchIsUsedWithoutMutatingHeaders(): Promise<void> {
+  const seen: Array<{ url: string; init?: RequestInit }> = [];
+  const injectedFetch = (async (url: string, init?: RequestInit) => {
+    seen.push({ url, init });
+    return new Response("body", { status: 200 });
+  }) as typeof fetch;
+
+  const http = new HttpClient(undefined, injectedFetch);
+  const controller = new AbortController();
+  const response = await http.getTextResponse({
+    url: "https://rus.hitmos.fm/search?q=test",
+    headers: { Accept: "text/html" },
+    signal: controller.signal,
+  });
+
+  assert.equal(response.data, "body");
+  assert.equal(response.status, 200);
+  assert.equal(seen.length, 1, "injected fetch must be used for deadline-bound requests");
+  assert.deepEqual(seen[0]!.init?.headers, { Accept: "text/html" });
+  assert.equal(
+    (seen[0]!.init?.headers as Record<string, string>)["Connection"],
+    undefined,
+    "caller headers must not be mutated with Connection: close",
+  );
+}
 
 async function test404IsNotCachedAndUsesNegativeCache(): Promise<void> {
   const client = new FakeHyperClient([{ status: 404, data: errorPageWithRadio }]);
@@ -269,11 +311,13 @@ async function testUnverifiedAudioIsRejected(): Promise<void> {
   );
 }
 await testUnverifiedAudioIsRejected();
+await testCloseLeavesInjectedClientOwnedByCaller();
 await withSearchHost(testSearchHttpErrorsAreNotCached);
 await testCurrentHitmozDomain();
 await withSearchHost(testSearchPreservesSourceHost);
 await testHostResolution();
 await testHostProbeRejectsErrorsAndForeignHosts();
+await testInjectedFetchIsUsedWithoutMutatingHeaders();
 await test404IsNotCachedAndUsesNegativeCache();
 await testGetAudioThrowsTrackNotFound();
 testErrorPageMp3IsIgnored();

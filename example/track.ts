@@ -23,6 +23,8 @@ async function main(): Promise<void> {
 
     console.error(error);
     process.exitCode = 1;
+  } finally {
+    await api.close();
   }
 }
 

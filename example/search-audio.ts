@@ -17,10 +17,12 @@ const ms = (start: number) => Math.round(performance.now() - start);
 async function worker(host: string): Promise<void> {
   const total = performance.now();
   let stage = "search";
+  let api: HITApi | undefined;
   try {
-    const api = new HITApi();
+    const client = new HITApi();
+    api = client;
     let start = performance.now();
-    const tracks = await api.search(query, 5, {
+    const tracks = await client.search(query, 5, {
       verifyAudio: false,
       searchTimeoutMs: timeoutMs,
     });
@@ -30,7 +32,7 @@ async function worker(host: string): Promise<void> {
     console.log(`[${host}] selected: ${selected.artist} — ${selected.title}; ID=${selected.id}`);
     stage = "audio URL";
     start = performance.now();
-    const audio = await api.getAudio(selected.id, host);
+    const audio = await client.getAudio(selected.id, host);
     console.log(`[${host}] audio URL: ${ms(start)} ms; ${audio.url}`);
     if (!isValidAudioUrl(audio.url)) throw new Error("Untrusted audio URL");
 
@@ -112,6 +114,8 @@ async function worker(host: string): Promise<void> {
     );
     if (error instanceof Error && error.cause) console.error(`[${host}] cause:`, error.cause);
     process.exitCode = 1;
+  } finally {
+    await api?.close();
   }
 }
 

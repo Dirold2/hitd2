@@ -26,13 +26,17 @@ import { HITApi } from "hitd2";
 
 const api = new HITApi();
 
-const tracks = await api.search("Дико например");
-console.log(tracks);
+try {
+  const tracks = await api.search("Дико например");
+  console.log(tracks);
 
-const track = await api.getTrack(tracks[0].url);
-const audio = await api.getAudio(tracks[0].url);
+  const track = await api.getTrack(tracks[0].url);
+  const audio = await api.getAudio(tracks[0].url);
 
-console.log(track, audio);
+  console.log(track, audio);
+} finally {
+  await api.close();
+}
 ```
 
 ## API
@@ -43,6 +47,10 @@ console.log(track, audio);
 | --------------- | ------------- | ------- | ----------------------------------------- |
 | `httpClient`    | `HyperClient` | —       | Custom HTTP client instance               |
 | `sessionCookie` | `string`      | —       | Session cookie for authenticated requests |
+
+### `close(): Promise<void>`
+
+Closes HTTP clients created internally by this `HITApi` instance. Call it in short-lived processes and examples when all searches and lookups are done. Injected `httpClient` instances remain caller-owned and are not destroyed. Repeated calls are safe.
 
 ### `initialize(options?): Promise<InitializationReport>`
 
